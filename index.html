@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#222d27">
+  <title>The Solace of Stone</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <span class="crest" aria-hidden="true">♜</span>
+      <div class="wordmark">
+        <p>Castle planner</p>
+        <h1>The Solace of Stone</h1>
+      </div>
+      <button type="button" id="music-toggle" aria-pressed="false">Music off</button>
+      <div class="treasury" hidden>
+        <span>Works budget</span>
+        <p id="budget-display"><strong id="budget">1,050</strong> <span id="budget-detail">/ 1,050 crowns</span></p>
+        <progress id="budget-meter" max="1050" value="1050" aria-label="Remaining building budget"></progress>
+        <label class="infinite-budget"><input type="checkbox" id="infinite-budget"> Infinite budget</label>
+      </div>
+    </div>
+  </header>
+  <div id="campaign-dispatch" class="campaign-dispatch" hidden>
+    <strong>Campaign dispatch</strong>
+    <p id="campaign-alert" role="status"></p>
+    <span id="campaign-alert-eta"></span>
+    <p id="campaign-notice" role="status"></p>
+    <button type="button" id="dispatch-defend" hidden>Defend</button>
+  </div>
+
+  <main id="campaign" class="campaign-shell" aria-labelledby="campaign-title">
+    <section class="campaign-atlas" aria-labelledby="campaign-title">
+      <div class="campaign-heading">
+        <div>
+          <p class="eyebrow">Royal campaign</p>
+          <h2 id="campaign-title" tabindex="-1">The Western Marches</h2>
+        </div>
+        <div class="campaign-actions">
+          <button id="campaign-new" type="button">New campaign</button>
+          <button id="campaign-designs" type="button">Wall designer</button>
+          <button id="campaign-sandbox" type="button">Alderwater sandbox</button>
+        </div>
+      </div>
+      <div class="campaign-chart parchment">
+        <canvas id="campaign-map" aria-hidden="true"></canvas>
+        <div id="campaign-markers" class="campaign-markers" aria-label="Towns on the campaign map"></div>
+        <div class="map-compass" aria-hidden="true"><span>N</span><i></i></div>
+        <p class="map-sea-name" aria-hidden="true">The Western Sea</p>
+        <ul class="campaign-legend" aria-label="Map legend">
+          <li data-route="crown"><i></i>Crown road</li>
+          <li data-route="rival"><i></i>Rival road</li>
+          <li data-route="border"><i></i>Border road</li>
+          <li data-route="march"><i></i>Active march</li>
+        </ul>
+      <section id="town-popup" class="parchment campaign-ledger commission" hidden aria-labelledby="campaign-site-name">
+        <div class="commission-title">
+          <h3 id="campaign-site-name"></h3><span id="campaign-owner"></span>
+          <button id="close-town" type="button" aria-label="Close town information">×</button>
+        </div>
+        <p id="campaign-site-brief"></p>
+        <p id="campaign-site-works"></p>
+        <p id="campaign-site-yield"></p>
+        <fieldset id="castle-allocation" hidden>
+          <legend>Garrison and stores</legend>
+          <div class="town-purchase">
+            <label>Garrison companies <input id="castle-company-count" type="number" min="0" max="16" step="1"></label>
+            <button id="apply-companies" type="button">Assign</button>
+          </div>
+          <p id="castle-company-cost" hidden></p>
+          <p id="castle-provisions"></p>
+          <div class="town-purchase">
+            <label>Months of supply <input id="castle-stock-months" type="number" min="1" max="6" step="1" value="1"></label>
+            <button id="buy-stock" type="button">Buy stores</button>
+          </div>
+          <p id="castle-towers"></p>
+          <p id="castle-upkeep"></p>
+          <p id="castle-rations"></p>
+        </fieldset>
+        <div id="campaign-template-control" hidden>
+          <label><input type="checkbox" id="campaign-spawn"> Place a saved castle</label>
+          <label for="campaign-templates" class="visually-hidden">Castle template</label>
+          <select id="campaign-templates"></select>
+        </div>
+        <div class="campaign-actions">
+          <button id="campaign-open" type="button">Survey site</button>
+          <button id="campaign-repair" type="button" hidden>Repair fortifications</button>
+          <button id="campaign-recapture" type="button" hidden>Recapture</button>
+        </div>
+      </section>
+      </div>
+    </section>
+    <aside class="campaign-desk" aria-label="Campaign ledgers">
+      <section class="parchment campaign-ledger" aria-labelledby="ledger-heading">
+        <h3 id="ledger-heading">Crown treasury</h3>
+        <dl id="crown-resources" class="campaign-resources"></dl>
+        <p id="campaign-week"></p>
+      </section>
+      <section class="parchment campaign-ledger rival-ledger" aria-labelledby="rival-heading">
+        <h3 id="rival-heading">Rival muster</h3>
+        <dl id="rival-resources" class="campaign-resources"></dl>
+        <p id="campaign-march"></p>
+        <p id="campaign-follow-up" hidden></p>
+        <button type="button" id="campaign-defend" hidden>Defend</button>
+      </section>
+
+    </aside>
+  </main>
+
+  <main class="workspace" id="castle-planner" hidden>
+    <section class="survey" aria-labelledby="site-title">
+      <div class="site-heading">
+        <div>
+          <p class="eyebrow">Royal commission</p>
+          <h2 id="site-title">Alderwater Valley</h2>
+        </div>
+        <div class="map-actions">
+          <button id="campaign-return" type="button">Campaign map</button>
+          <button id="wall-access" type="button" aria-pressed="false">Wall access</button>
+          <button id="coverage" type="button" aria-pressed="false">◎ Coverage</button>
+          <button id="undo" type="button" disabled>↶ Undo</button>
+          <button id="overhead-view" type="button" aria-pressed="false" title="Toggle locked overhead view with Ctrl">Overhead</button>
+          <button id="reset-view" type="button">Reset view</button>
+        </div>
+      </div>
+      <div class="map-frame">
+        <div class="viewport">
+          <canvas id="map" width="960" height="650" tabindex="0" aria-label="Alderwater Valley 3D castle planner" aria-describedby="camera-controls"></canvas>
+          <canvas id="removal-trail" class="removal-trail" aria-hidden="true"></canvas>
+          <p id="siege-alert" class="siege-alert" aria-live="polite" hidden></p>
+          <div id="siege-tooltip" class="siege-tooltip" role="tooltip" hidden></div>
+          <p id="scene-warning" class="scene-warning" role="alert" hidden></p>
+        </div>
+      </div>
+      <div id="siege-timeline" class="siege-timeline" hidden>
+  <button type="button" id="siege-play">Pause</button>
+  <label for="siege-scrub">Siege timeline</label>
+  <input id="siege-scrub" type="range" min="0" max="0" value="0">
+  <output id="siege-time" for="siege-scrub">0:00</output>
+</div>
+      <div class="survey-footer">
+        <div id="map-key" class="map-key" aria-label="Map legend">
+          <span><i class="key-water"></i><span id="terrain-water-key">River</span></span>
+          <span id="terrain-coast-key" hidden><i class="key-coast"></i>Beach and marsh</span>
+          <span><i class="key-road"></i>Supply road</span>
+          <span><i class="key-rock"></i>Boulder</span>
+          <span><i class="key-range"></i>Tower range</span>
+        </div>
+        <span id="elevation" class="elevation">Elevation —</span>
+      </div>
+      <div id="camera-controls" class="camera-controls" aria-label="Camera controls">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span>
+        <span><kbd>Middle drag</kbd> Rotate</span>
+        <span><kbd>Scroll</kbd> Zoom</span>
+        <span><kbd>Shift</kbd> + scroll Elevation</span>
+        <span><kbd>Ctrl</kbd> Overhead</span>
+      </div>
+    </section>
+
+    <aside class="planning" aria-label="Construction">
+      <section class="brief" id="site-brief">
+        <p class="eyebrow">Site brief</p>
+        <p><span id="survey-brief">Survey the ridge and the ford. Lay out a royal stronghold within your works budget.</span></p>
+      </section>
+      <div id="campaign-works" class="siege-options">
+        <button id="save-castle-template" type="button" disabled>Save castle template</button>
+        <button id="defend-current-site" type="button" hidden>Defend site</button>
+      </div>
+      <section id="siege-options" class="siege-options" aria-label="Siege">
+  <button type="button" id="test-siege">Test siege</button>
+  <button type="button" id="manual-siege">Play attacker</button>
+</section>
+<section id="siege-panel" class="build-sheet siege-panel" aria-labelledby="siege-heading" hidden>
+  <div class="sheet-title">
+    <h2 id="siege-heading" aria-live="off">Siege</h2>
+    <button type="button" id="leave-siege">Back to build</button>
+  </div>
+  <div id="siege-setup">
+    <fieldset id="siege-formation">
+      <legend>Formation brush</legend>
+      <p class="formation-edge">Castle side</p>
+      <div id="formation-preview" aria-hidden="true"></div>
+      <ul id="formation-rows" aria-label="Formation rank counts"></ul>
+    </fieldset>
+    <p>Drag along the outer band to deploy. Soldiers need 5 ft each. Engines share the rear line and need 20 ft per machine.</p>
+    <p id="siege-line-count"></p>
+    <div class="siege-actions">
+      <button type="button" id="formation-erase" aria-pressed="false">Erase</button>
+      <button type="button" id="formation-undo" disabled>Undo stroke</button>
+      <button type="button" id="siege-deploy" disabled>March on castle</button>
+    </div>
+  </div>
+  <div id="siege-muster" hidden>
+    <p id="siege-muster-detail">The garrison posts itself along the threatened walls.</p>
+    <button type="button" id="begin-defense">Begin siege</button>
+  </div>
+  <fieldset id="siege-garrison" hidden>
+    <legend>Garrison</legend>
+    <label for="defender-wall">Wall section</label>
+    <select id="defender-wall"></select>
+    <p id="defender-strength"></p>
+    <div class="siege-actions">
+      <button type="button" id="inspect-threat" hidden>Focus threatened wall</button>
+    </div>
+  </fieldset>
+  <fieldset id="storm-orders" hidden>
+    <legend>Standing defense order</legend>
+    <div class="siege-actions">
+      <button type="button" id="storm-hold" aria-pressed="true">Hold each line</button>
+      <button type="button" id="storm-keep" aria-pressed="false">Fall back to the keep</button>
+    </div>
+    <div id="storm-fallback" hidden>
+      <label for="storm-destination">Fallback line</label>
+      <select id="storm-destination"></select>
+      <button type="button" id="storm-withdraw">Withdraw</button>
+    </div>
+    <label for="storm-wall-share">Garrison staying on the walls <output id="storm-wall-value">35%</output></label>
+    <input id="storm-wall-share" type="range" min="0" max="100" step="5" value="35">
+    <p id="storm-summary"></p>
+  </fieldset>
+  <div id="siege-monitor" hidden>
+    <p id="siege-day" class="siege-day"></p>
+    <p id="siege-phase" class="siege-phase"></p>
+    <p id="siege-stakes"></p>
+    <div id="siege-attacker-orders" hidden>
+      <label for="attacker-sector">Charge from</label>
+      <select id="attacker-sector"><option value="">All ready sectors</option></select>
+      <div class="siege-actions">
+        <button type="button" id="launch-charge">Launch charge</button>
+        <button type="button" id="recall-charge" hidden>Call off charge</button>
+      </div>
+    </div>
+    <label>Attacker supplies <strong id="siege-supply"></strong></label>
+    <label>Castle stores <strong id="siege-stores"></strong></label>
+    <label>Encirclement <strong id="siege-encirclement"></strong></label>
+    <p id="siege-logistics" class="siege-inspect"></p>
+    <p id="siege-engines" class="siege-inspect"></p>
+    <div class="siege-actions">
+      <button type="button" id="commit-engines" hidden disabled>Commit engines</button>
+      <button type="button" id="siege-speed" aria-pressed="false" aria-label="Play battle at 3× speed">Speed 1×</button>
+      <button type="button" id="siege-sound" aria-pressed="true">Effects on</button>
+      <button type="button" id="siege-ranges" aria-pressed="true">Range bands</button>
+    </div>
+    <ul id="siege-band-key" aria-label="Range band colors"></ul>
+    <label>Weakest wall section <strong id="siege-wall-health">100%</strong>
+      <meter id="siege-wall-meter" min="0" max="1" value="1"></meter>
+    </label>
+    <label>Active attacker strength <strong id="siege-attacker-health">100%</strong>
+      <meter id="siege-attacker-meter" min="0" max="1" value="1"></meter>
+    </label>
+    <div id="storm-status" hidden>
+      <p id="storm-event" role="status"></p>
+      <label>Attacker foothold <strong id="storm-pressure"></strong>
+        <meter id="storm-meter" min="0" max="1" value="0"></meter>
+      </label>
+      <p id="storm-strength"></p>
+      <p id="storm-covering-fire"></p>
+      <button type="button" id="storm-focus">Focus the fighting</button>
+    </div>
+    <p id="siege-result" class="siege-result"></p>
+    <p class="siege-inspect">Hover over a wall section or the attack line to inspect the current volley.</p>
+  </div>
+  <p id="siege-status" class="status" role="status"></p>
+</section>
+      <section id="construction-panel" class="build-sheet" aria-labelledby="build-title">
+        <div class="sheet-title">
+          <h2 id="build-title">Build</h2>
+          <div class="edit-tools" aria-label="Edit tools">
+            <button type="button" id="survey-tool" aria-pressed="false">Survey</button>
+            <button type="button" id="remove-tool" aria-pressed="false" aria-keyshortcuts="R" title="Remove pieces (R)">Remove <kbd aria-hidden="true">R</kbd></button>
+          </div>
+        </div>
+        <button id="open-wall-designer" type="button">Wall designer</button>
+        <div id="tools" class="tools" aria-label="Build tools"></div>
+        <section id="custom-walls" class="tool-group" aria-labelledby="custom-walls-title" hidden>
+          <h3 id="custom-walls-title">Custom walls</h3>
+          <div id="custom-wall-tools" class="tool-group-buttons"></div>
+        </section>
+        <p id="hint" class="hint"></p>
+        <p id="wall-level-mode" class="draft-readout" hidden></p>
+        <p id="draft-readout" class="draft-readout"></p>
+        <section id="selection" class="selection" aria-label="Selected piece" hidden>
+          <p id="selection-label"></p>
+          <div class="selection-actions">
+            <button id="repair-piece" type="button" hidden>Repair</button>
+            <button type="button" id="move-piece">Move tower</button>
+            <button type="button" id="remove-piece">Remove</button>
+          </div>
+        </section>
+      </section>
+      <p id="wall-access-note" hidden></p>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </aside>
+  </main>
+<dialog id="new-campaign-dialog" class="campaign-dialog" aria-labelledby="new-campaign-title" aria-describedby="new-campaign-summary">
+  <form method="dialog">
+    <h2 id="new-campaign-title">Start a new campaign?</h2>
+    <p id="new-campaign-summary">Start with the original town ownership, starter castles, and starting reserves.</p>
+    <p>Saved castle templates, wall designs, and your Alderwater sandbox carry over.</p>
+    <div class="campaign-actions">
+      <button type="submit" value="cancel" autofocus>Cancel</button>
+      <button type="submit" value="new">Start new campaign</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="wall-designer" class="wall-designer" aria-labelledby="wall-designer-title">
+  <form id="wall-design-form">
+    <header class="designer-header">
+      <h2 id="wall-designer-title">Wall designer</h2>
+      <button id="close-wall-designer" type="button">Close</button>
+    </header>
+    <div class="designer-body">
+      <div class="wall-fields">
+        <label>Starting design <select id="wall-library"></select></label>
+        <label>Design name <input name="name" maxlength="35" autocomplete="off"></label>
+        <fieldset>
+          <legend>Materials</legend>
+          <label>Facing <select name="face"></select></label>
+          <label>Core <select name="core"></select></label>
+          <label class="check"><input type="checkbox" name="bands"> Brick bonding courses</label>
+          <label class="check"><input type="checkbox" name="batter"> Inward-sloping faces</label>
+        </fieldset>
+        <fieldset>
+          <legend>Dimensions</legend>
+          <label>Height <output id="wall-height-value"></output><input type="range" name="height" min="8" max="30"></label>
+          <label>Thickness <output id="wall-width-value"></output><input type="range" name="width" min="4" max="18"></label>
+          <label>Foundation <output id="wall-foundation-value"></output><input type="range" name="foundation" min="1" max="9"></label>
+        </fieldset>
+        <fieldset>
+          <legend>Additions</legend>
+          <label class="check"><input type="checkbox" name="hallway"><span>Enclosed hallways <output id="wall-gallery-count"></output></span></label>
+          <label class="check"><input type="checkbox" name="slits"> Hallway arrow slits</label>
+          <label class="check"><input type="checkbox" name="walkway"> Wall walkway</label>
+          <label class="check"><input type="checkbox" name="battlements"> Battlements</label>
+          <label>Walkway roof <select name="roof"></select></label>
+        </fieldset>
+        <fieldset>
+          <legend>Entrance</legend>
+          <div class="wall-entry-fields">
+            <label><span id="entry-method-label">Method</span><select name="entry" aria-labelledby="entry-method-label"></select></label>
+            <label><span id="entry-spacing-label">Spacing</span><select name="entrySpacing" aria-labelledby="entry-spacing-label"></select></label>
+          </div>
+          <p id="wall-entry-stats"></p>
+          <p class="wall-entry-note">Entrances serve closed enclosures.</p>
+        </fieldset>
+      </div>
+      <div class="wall-drawing">
+        <h3>Cross-section</h3>
+        <canvas id="wall-section-preview" width="520" height="350" role="img"></canvas>
+        <dl id="wall-design-stats" class="wall-stats">
+          <div><dt>Durability</dt><dd data-stat="durability"></dd></div>
+          <div><dt>Fire resistance</dt><dd data-stat="fire"></dd></div>
+          <div><dt>Pierce resistance</dt><dd data-stat="pierce"></dd></div>
+          <div><dt>Blunt resistance</dt><dd data-stat="blunt"></dd></div>
+          <div><dt>Build cost</dt><dd data-stat="cost"></dd></div>
+          <div><dt>Repair cost</dt><dd data-stat="repair"></dd></div>
+        </dl>
+        <section class="wall-cover">
+          <label for="wall-threat">Troop cover against</label>
+          <select id="wall-threat"></select>
+          <ul id="wall-cover-routes"></ul>
+          <p id="wall-roof-note"></p>
+        </section>
+      </div>
+    </div>
+    <footer class="designer-footer">
+      <p id="wall-design-message" role="status"></p>
+      <button id="save-wall-design" type="submit">Save &amp; build</button>
+    </footer>
+  </form>
+</dialog>
+</body>
+</html>
