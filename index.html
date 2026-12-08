@@ -141,7 +141,7 @@
           <button id="reset-view" type="button">Reset view</button>
         </div>
       </div>
-      <div class="camera-tools" role="group" aria-label="Camera tools">
+      <div id="camera-tools" class="camera-tools" role="group" aria-label="Camera tools">
         <div class="camera-buttons" role="group" aria-label="Map drag action">
           <button type="button" data-camera-tool="interact" aria-pressed="true">Interact</button>
           <button type="button" data-camera-tool="pan" aria-pressed="false">Pan</button>
@@ -169,7 +169,7 @@
   <input id="siege-scrub" type="range" min="0" max="0" value="0">
   <output id="siege-time" for="siege-scrub">0:00</output>
 </div>
-      <div class="survey-footer">
+      <div id="survey-footer" class="survey-footer">
         <div id="map-key" class="map-key" aria-label="Map legend">
           <span><i class="key-water"></i><span id="terrain-water-key">River</span></span>
           <span id="terrain-coast-key" hidden><i class="key-coast"></i>Beach and marsh</span>
@@ -188,7 +188,15 @@
       </div>
     </section>
 
-    <aside class="planning" aria-label="Construction">
+    <div class="phone-dock">
+      <div id="phone-feedback" class="phone-feedback"></div>
+      <button type="button" id="phone-tools-toggle" aria-expanded="false" aria-controls="planner-tools">Tools</button>
+      <span id="phone-active-tool" class="phone-active-tool"></span>
+      <div id="phone-draft-actions" class="phone-draft-actions"></div>
+    </div>
+
+    <aside id="planner-tools" class="planning" aria-label="Site tools">
+      <div id="phone-settings" class="phone-settings"></div>
       <section class="brief" id="site-brief">
         <p class="eyebrow">Site brief</p>
         <p><span id="survey-brief">Survey the ridge and the ford. Lay out a royal stronghold within your works budget.</span></p>
@@ -307,6 +315,7 @@
           <h3 id="custom-walls-title">Custom walls</h3>
           <div id="custom-wall-tools" class="tool-group-buttons"></div>
         </section>
+        <div id="phone-designer-slot"></div>
         <p id="hint" class="hint"></p>
         <div class="draft-actions">
           <button type="button" id="wall-level-mode" aria-pressed="false" aria-keyshortcuts="F" title="Toggle wall leveling (F)" hidden>Follow endpoints</button>
@@ -324,6 +333,11 @@
       </section>
       <p id="wall-access-note" hidden></p>
       <p id="status" class="status" role="status" aria-live="polite"></p>
+      <div class="phone-tools-extras">
+        <div id="phone-site-tools"></div>
+        <div id="phone-view-options" class="map-actions"></div>
+        <div id="phone-view-help"></div>
+      </div>
     </aside>
   </main>
 <dialog id="new-campaign-dialog" class="campaign-dialog" aria-labelledby="new-campaign-title" aria-describedby="new-campaign-summary">

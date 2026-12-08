@@ -7,6 +7,7 @@ import { campaignEngagement, compileEngagement, stepEngagement } from "./engagem
 import { createSiegeUI } from "./siege-ui.js";
 import { allocationsLocked } from "./campaign-logistics.js";
 import { createTouchGesture } from "./touch-gesture.js";
+import { createPlannerLayout } from "./planner-layout.js";
 import { createWorldView } from "./world-view.js";
 import { createWallDesigner } from "./wall-sheet.js";
 import { wallAccess } from "./wall-access.js";
@@ -33,6 +34,7 @@ const resetViewButton = get("reset-view");
 const cameraButtons = document.querySelectorAll("button[data-camera-tool]");
 const touchScreen = window.matchMedia("(pointer: coarse)");
 const touch = createTouchGesture();
+const layout = createPlannerLayout();
 const cameraHints = {
   interact: "Scroll or pinch on the map to zoom.",
   pan: "Drag the map to pan.",
@@ -108,7 +110,7 @@ try {
 function start() {
   designer = createWallDesigner((saved, persisted) => {
     buildDesignTools();
-    setMode("custom-wall", null, saved);
+    chooseTool("custom-wall", null, saved);
     announce(persisted ? saved.name + " saved. Click the map to start a wall run."
       : saved.name + " is available until the page reloads.", !persisted);
   });
@@ -156,8 +158,8 @@ function start() {
   window.setInterval(tickCampaign, 500);
   tickCampaign();
   if (location.hash === "#sandbox") openSite(null);
-  surveyButton.addEventListener("click", () => setMode("survey"));
-  removeButton.addEventListener("click", () => setMode("remove"));
+  surveyButton.addEventListener("click", () => chooseTool("survey"));
+  removeButton.addEventListener("click", () => chooseTool("remove"));
   coverageButton.addEventListener("click", () => {
     showCoverage = !showCoverage;
     updateControls();
@@ -199,7 +201,7 @@ function start() {
   });
   get("move-piece").addEventListener("click", () => {
     const tower = plan.pieces.find(piece => piece.id === selectedId);
-    if (tower) setMode(tower.type, tower.id);
+    if (tower) chooseTool(tower.type, tower.id);
   });
   get("remove-piece").addEventListener("click", () => {
     if (selectedId !== null) commitRemoval(new Set([selectedId]));
@@ -264,7 +266,7 @@ function buildTools() {
       const cost = definition.rate ? definition.rate + " / ft" : definition.cost + " crowns";
       button.innerHTML = '<span class="tool-icon" aria-hidden="true">' + definition.icon + '</span>'
         + '<span class="tool-label">' + definition.label + '</span><span class="tool-cost">' + cost + '</span>';
-      button.addEventListener("click", () => setMode(type));
+      button.addEventListener("click", () => chooseTool(type));
       toolButtons.set(type, button);
       buttons.append(button);
     }
@@ -295,7 +297,7 @@ function buildDesignTools() {
     rate.className = "tool-cost";
     rate.textContent = wallStats(design).cost.toFixed(2) + " / ft";
     button.append(icon, label, rate);
-    button.addEventListener("click", () => setMode("custom-wall", null, design));
+    button.addEventListener("click", () => chooseTool("custom-wall", null, design));
     designButtons.set(design.id, button);
     list.append(button);
   }
@@ -323,8 +325,15 @@ function setMode(next, moving = null, design = null) {
   redraw();
 }
 
+function chooseTool(next, moving = null, design = null) {
+  setMode(next, moving, design);
+  layout.closeTools();
+}
+
 function updateControls() {
   canvas.dataset.mode = mode;
+  const toolLabel = customDesign?.name ?? PIECES[mode]?.label ?? (mode === "remove" ? "Remove" : "Survey");
+  layout.showTool(siege?.active ? "Siege" : toolLabel);
   canvas.dataset.cameraTool = cameraTool;
   for (const button of cameraButtons) {
     const tool = button.dataset.cameraTool;
@@ -552,6 +561,7 @@ function renderDispatch(now = Date.now()) {
 
 function returnToAtlas() {
   cancelTouches();
+  layout.showPlanner(false);
   if (siege.active) siege.leave();
   pointer = pointerClient = null;
   view.keys.clear();
@@ -575,6 +585,7 @@ function openSite(id, { template, defense } = {}) {
   treasury.hidden = false;
   history.length = 0;
   plan = site ? { ...campaign.sites[id].plan, remaining: campaignBudget(), infiniteBudget: false } : sandboxPlan;
+  layout.showPlanner(true);
   get("campaign").hidden = true;
   get("castle-planner").hidden = false;
   get("site-title").textContent = site?.name ?? "Alderwater Valley";
@@ -731,6 +742,7 @@ function keyDown(event) {
     return;
   }
   controlTap = false;
+  if (key === "escape" && layout.closeTools()) return;
   if (key === "escape" && cameraTool !== "interact") {
     setCameraTool("interact");
     return;
