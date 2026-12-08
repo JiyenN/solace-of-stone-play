@@ -68,13 +68,27 @@
         <fieldset id="castle-allocation" hidden>
           <legend>Garrison and stores</legend>
           <div class="town-purchase">
-            <label>Garrison companies <input id="castle-company-count" type="number" min="0" max="16" step="1"></label>
+            <div>
+              <label for="castle-company-count">Garrison companies</label>
+              <div class="town-stepper">
+                <button type="button" data-step-input="castle-company-count" data-step="-1" aria-label="Fewer companies">−</button>
+                <input id="castle-company-count" type="number" min="0" max="16" step="1">
+                <button type="button" data-step-input="castle-company-count" data-step="1" aria-label="More companies">+</button>
+              </div>
+            </div>
             <button id="apply-companies" type="button">Assign</button>
           </div>
           <p id="castle-company-cost" hidden></p>
           <p id="castle-provisions"></p>
           <div class="town-purchase">
-            <label>Months of supply <input id="castle-stock-months" type="number" min="1" max="6" step="1" value="1"></label>
+            <div>
+              <label for="castle-stock-months">Months of supply</label>
+              <div class="town-stepper">
+                <button type="button" data-step-input="castle-stock-months" data-step="-1" aria-label="Fewer months of supply">−</button>
+                <input id="castle-stock-months" type="number" min="1" max="6" step="1" value="1">
+                <button type="button" data-step-input="castle-stock-months" data-step="1" aria-label="More months of supply">+</button>
+              </div>
+            </div>
             <button id="buy-stock" type="button">Buy stores</button>
           </div>
           <p id="castle-towers"></p>
@@ -127,9 +141,22 @@
           <button id="reset-view" type="button">Reset view</button>
         </div>
       </div>
+      <div class="camera-tools" role="group" aria-label="Camera tools">
+        <div class="camera-buttons" role="group" aria-label="Map drag action">
+          <button type="button" data-camera-tool="interact" aria-pressed="true">Interact</button>
+          <button type="button" data-camera-tool="pan" aria-pressed="false">Pan</button>
+          <button type="button" data-camera-tool="orbit" aria-pressed="false">Orbit</button>
+          <button type="button" data-camera-tool="elevation" aria-pressed="false">Elevation</button>
+        </div>
+        <div class="camera-buttons" role="group" aria-label="Zoom">
+          <button type="button" data-camera-zoom="100" aria-label="Zoom out" title="Zoom out">−</button>
+          <button type="button" data-camera-zoom="-100" aria-label="Zoom in" title="Zoom in">+</button>
+        </div>
+        <span id="camera-hint">Scroll or pinch on the map to zoom.</span>
+      </div>
       <div class="map-frame">
         <div class="viewport">
-          <canvas id="map" width="960" height="650" tabindex="0" aria-label="Alderwater Valley 3D castle planner" aria-describedby="camera-controls"></canvas>
+          <canvas id="map" width="960" height="650" tabindex="0" aria-label="Alderwater Valley 3D castle planner" aria-describedby="camera-hint camera-controls"></canvas>
           <canvas id="removal-trail" class="removal-trail" aria-hidden="true"></canvas>
           <p id="siege-alert" class="siege-alert" aria-live="polite" hidden></p>
           <div id="siege-tooltip" class="siege-tooltip" role="tooltip" hidden></div>
@@ -154,7 +181,7 @@
       </div>
       <div id="camera-controls" class="camera-controls" aria-label="Camera controls">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span>
-        <span><kbd>Middle drag</kbd> Rotate</span>
+        <span><kbd>Middle drag</kbd> or <kbd>Shift</kbd> + trackpad Orbit</span>
         <span><kbd>Scroll</kbd> Zoom</span>
         <span><kbd>Shift</kbd> + scroll Elevation</span>
         <span><kbd>Ctrl</kbd> Overhead</span>
@@ -281,7 +308,10 @@
           <div id="custom-wall-tools" class="tool-group-buttons"></div>
         </section>
         <p id="hint" class="hint"></p>
-        <p id="wall-level-mode" class="draft-readout" hidden></p>
+        <div class="draft-actions">
+          <button type="button" id="wall-level-mode" aria-pressed="false" aria-keyshortcuts="F" title="Toggle wall leveling (F)" hidden>Follow endpoints</button>
+          <button type="button" id="finish-draft" hidden>Finish wall run</button>
+        </div>
         <p id="draft-readout" class="draft-readout"></p>
         <section id="selection" class="selection" aria-label="Selected piece" hidden>
           <p id="selection-label"></p>

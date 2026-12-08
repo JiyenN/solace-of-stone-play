@@ -199,7 +199,6 @@ kbd { font: inherit; font-weight: 600; }
 .treasury .over-budget strong { color: #ffb4a1; }
 .viewport { position: relative; }
 .viewport #map { background: #cbd8ca; }
-.viewport #map.orbiting { cursor: grabbing; }
 .viewport #map[data-mode=remove] { cursor: crosshair; }
 .removal-trail { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; pointer-events: none; }
 .scene-warning {
@@ -214,6 +213,11 @@ kbd { font: inherit; font-weight: 600; }
 .edit-tools { display: flex; gap: 5px; }
 .edit-tools kbd { margin-left: 4px; color: #6c5735; font-size: .67rem; }
 .edit-tools button[aria-pressed=true] kbd { color: #f1e0bb; }
+.camera-tools, .camera-buttons, .draft-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.camera-tools { gap: 5px 10px; margin: 0 0 6px; color: var(--muted); font-size: .74rem; }
+.camera-buttons button, .draft-actions button { padding: 4px 8px; font-size: .76rem; }
+.camera-buttons [data-camera-zoom] { min-width: 31px; font-size: .88rem; }
+.draft-actions { margin-top: 7px; }
 .camera-controls {
   display: flex;
   flex-wrap: wrap;
@@ -468,7 +472,10 @@ body { background: radial-gradient(ellipse at 16% 0%, #f6ecd6, #ece0c3 62%, #e4d
 .wordmark h1 { font-size: clamp(1.3rem, 3.1vw, 2.35rem); }
 .campaign-heading h2, .site-heading h2 { color: #3d3727; }
 button:not(:disabled), select, input[type="checkbox"], .viewport #map { cursor: var(--gauntlet), pointer; }
-.viewport #map.orbiting { cursor: grabbing; }
+.viewport #map[data-camera-tool=pan] { cursor: grab; }
+.viewport #map[data-camera-tool=orbit] { cursor: move; }
+.viewport #map[data-camera-tool=elevation] { cursor: ns-resize; }
+.viewport #map.camera-dragging[data-camera-tool] { cursor: grabbing; }
 .viewport #map[data-mode=remove] { cursor: crosshair; }
 button:focus-visible, select:focus-visible, input:focus-visible {
   outline: 2px solid #2e6454;
@@ -624,8 +631,11 @@ button[aria-pressed="true"]:not(:disabled) {
 #town-popup { position: absolute; z-index: 4; top: var(--town-top); left: var(--town-left); width: min(292px, calc(100% - 16px)); margin: 0; box-shadow: 0 7px 19px #6c4b3e50; }
 #close-town { padding: 0 5px; margin-left: auto; }
 .town-purchase { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 5px; margin: 5px 0; font-size: .74rem; }
-.town-purchase label { display: grid; gap: 3px; }
-.town-purchase input { width: 5em; }
+.town-purchase label { display: block; margin-bottom: 3px; }
+.town-stepper { display: flex; align-items: stretch; gap: 3px; }
+.town-stepper input { width: 3em; text-align: center; appearance: textfield; }
+.town-stepper input::-webkit-inner-spin-button { appearance: none; }
+.town-stepper button { min-width: 26px; }
 .town-purchase button { padding: 4px 7px; }
 .campaign-dispatch {
   min-height: 37px; padding: 6px clamp(14px, 3.2vw, 54px); display: flex; flex-wrap: wrap; align-items: center;

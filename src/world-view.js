@@ -505,8 +505,19 @@ export function createWorldView(canvas, cameraChanged) {
       controls.toggleOverhead(center, !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
       onCameraChange();
     },
+    pan(dx, dy) {
+      controls.pan(dx, dy, canvas.clientHeight);
+      onCameraChange();
+    },
     orbit(dx, dy) {
       controls.orbit(dx, dy);
+      onCameraChange();
+    },
+    gesture({ dx, dy, turn, zoom }) {
+      if (controls.transitioning) return;
+      if (controls.topDown) controls.pan(dx, dy, canvas.clientHeight);
+      else controls.orbit(dx, dy, turn);
+      controls.zoom(zoom);
       onCameraChange();
     },
     scroll(delta, lift) {

@@ -6,6 +6,7 @@ import { castleTemplate, placeCastleTemplate } from "./castle-template.js";
 import { campaignEngagement, compileEngagement, stepEngagement } from "./engagement.js";
 import { createSiegeUI } from "./siege-ui.js";
 import { allocationsLocked } from "./campaign-logistics.js";
+import { createTouchGesture } from "./touch-gesture.js";
 import { createWorldView } from "./world-view.js";
 import { createWallDesigner } from "./wall-sheet.js";
 import { wallAccess } from "./wall-access.js";
@@ -29,6 +30,15 @@ const accessButton = get("wall-access");
 const designerDialog = get("wall-designer");
 const overheadButton = get("overhead-view");
 const resetViewButton = get("reset-view");
+const cameraButtons = document.querySelectorAll("button[data-camera-tool]");
+const touchScreen = window.matchMedia("(pointer: coarse)");
+const touch = createTouchGesture();
+const cameraHints = {
+  interact: "Scroll or pinch on the map to zoom.",
+  pan: "Drag the map to pan.",
+  orbit: "Drag sideways to rotate or vertically to tilt.",
+  elevation: "Drag up to raise the view or down to lower it."
+};
 const infiniteCheckbox = get("infinite-budget");
 const toolButtons = new Map();
 const number = value => value.toLocaleString("en-US");
@@ -61,7 +71,8 @@ let movingId = null;
 let selectedId = null;
 let pointer = null;
 let pointerClient = null;
-let orbitDrag = null;
+let cameraTool = "interact";
+let cameraDrag = null;
 let controlTap = false;
 let removalStroke = null;
 let showCoverage = false;
@@ -77,7 +88,7 @@ let siege;
 
 try {
   view = createWorldView(canvas, () => {
-    if (pointerClient && !orbitDrag && !removalStroke) {
+    if (pointerClient && cameraTool === "interact" && !cameraDrag && !removalStroke) {
       if (siege?.active) siege.hover(pointerClient.x, pointerClient.y);
       else {
         pointer = pickForTool(pointerClient.x, pointerClient.y).position;
@@ -153,7 +164,14 @@ function start() {
     redraw();
   });
   overheadButton.addEventListener("click", toggleOverhead);
+  for (const button of cameraButtons) button.addEventListener("click", () => setCameraTool(button.dataset.cameraTool));
+  for (const button of document.querySelectorAll("[data-camera-zoom]")) {
+    button.addEventListener("click", () => view.scroll(Number(button.dataset.cameraZoom), false));
+  }
+  get("wall-level-mode").addEventListener("click", toggleWallLevel);
+  get("finish-draft").addEventListener("click", cancelDraft);
   resetViewButton.addEventListener("click", () => {
+    cancelTouches();
     cancelRemoval();
     view.reset();
   });
@@ -195,32 +213,36 @@ function start() {
   canvas.addEventListener("pointerup", finishPointerAction);
   canvas.addEventListener("pointercancel", cancelPointerAction);
   canvas.addEventListener("lostpointercapture", cancelPointerAction);
-  canvas.addEventListener("pointerleave", () => {
-    if (removalStroke || orbitDrag) return;
+  canvas.addEventListener("pointerleave", event => {
+    if (event.pointerType === "touch" || removalStroke || cameraDrag) return;
     pointer = null;
     pointerClient = null;
     siege.unhover();
     if (!siege.active) redraw();
   });
-  canvas.addEventListener("click", placeAtPointer);
+  // Touch taps are handled on pointerup, including when a browser synthesizes a click.
+  canvas.addEventListener("touchstart", event => event.preventDefault(), { passive: false });
+  canvas.addEventListener("click", event => {
+    if (event.pointerType !== "touch" && !event.sourceCapabilities?.firesTouchEvents) placeAtPointer(event);
+  });
   canvas.addEventListener("wheel", event => {
     event.preventDefault();
     controlTap = false;
-    if (removalStroke || view.transitioning || event.ctrlKey) return;
-    const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1);
-    const previous = pointerClient;
-    pointerClient = { x: event.clientX, y: event.clientY };
-    view.scroll(delta, event.shiftKey);
-    if (orbitDrag) pointerClient = previous;
+    if (removalStroke || view.transitioning) return;
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1;
+    if (!cameraDrag) pointerClient = { x: event.clientX, y: event.clientY };
+    view.scroll(event.deltaY * unit * (event.ctrlKey ? 4 : 1), event.shiftKey && !event.ctrlKey);
   }, { passive: false });
   window.addEventListener("keydown", keyDown);
   window.addEventListener("keyup", keyUp);
   window.addEventListener("pointerdown", () => { controlTap = false; }, { capture: true });
   window.addEventListener("blur", () => {
     controlTap = false;
+    pointerClient = null;
     view.keys.clear();
+    cancelTouches();
     cancelRemoval();
-    if (orbitDrag) cancelPointerAction({ pointerId: orbitDrag.id });
+    endCameraDrag();
     redraw();
   });
 }
@@ -286,7 +308,10 @@ function announce(message, warning = false) {
 }
 
 function setMode(next, moving = null, design = null) {
+  cancelTouches();
   cancelRemoval();
+  endCameraDrag();
+  cameraTool = "interact";
   mode = next;
   customDesign = design;
   wallStart = null;
@@ -300,6 +325,15 @@ function setMode(next, moving = null, design = null) {
 
 function updateControls() {
   canvas.dataset.mode = mode;
+  canvas.dataset.cameraTool = cameraTool;
+  for (const button of cameraButtons) {
+    const tool = button.dataset.cameraTool;
+    button.setAttribute("aria-pressed", String(tool === cameraTool));
+    button.disabled = view.topDown && (tool === "orbit" || tool === "elevation");
+  }
+  get("camera-hint").textContent = cameraTool === "interact" && touchScreen.matches
+    ? (view.topDown ? "Drag with two fingers to pan. Pinch to zoom." : "Tap to interact. Pinch to zoom. Twist or drag with two fingers to orbit.")
+    : cameraHints[cameraTool];
   surveyButton.setAttribute("aria-pressed", String(mode === "survey"));
   removeButton.setAttribute("aria-pressed", String(mode === "remove"));
   coverageButton.setAttribute("aria-pressed", String(showCoverage));
@@ -336,10 +370,10 @@ function updateControls() {
 
   const hints = {
     survey: "Point at the terrain to read its elevation. Click a built piece to select it.",
-    remove: "Drag a line through built pieces to remove them together. Press Esc to cancel the stroke.",
+    remove: "Drag across pieces to remove them together. Release outside the map to cancel.",
     keep: "Click dry ground to place the keep.",
     wall: wallStart
-      ? "Click to add another span. Press Esc to finish the run."
+      ? "Click the map to add another span."
       : "Click to start a run. Defenses face outward when you close the enclosure.",
     tower: towerAnchor
       ? "Move the pointer to aim, then click to set the facing."
@@ -348,8 +382,13 @@ function updateControls() {
   };
   const wallTool = PIECES[mode]?.kind === "wall";
   get("hint").textContent = hints[PIECES[mode]?.kind ?? mode];
-  get("wall-level-mode").hidden = !wallTool;
-  get("wall-level-mode").textContent = "F · " + (matchWallLevel ? "Match previous level" : "Follow endpoints");
+  const level = get("wall-level-mode");
+  level.hidden = !wallTool;
+  level.setAttribute("aria-pressed", String(matchWallLevel));
+  level.textContent = matchWallLevel ? "Match previous level" : "Follow endpoints";
+  const finish = get("finish-draft");
+  finish.hidden = !wallStart && !towerAnchor && movingId === null;
+  finish.textContent = wallStart ? "Finish wall run" : "Cancel placement";
 }
 
 function facingToward(anchor, aim) {
@@ -512,6 +551,7 @@ function renderDispatch(now = Date.now()) {
 }
 
 function returnToAtlas() {
+  cancelTouches();
   if (siege.active) siege.leave();
   pointer = pointerClient = null;
   view.keys.clear();
@@ -524,6 +564,7 @@ function returnToAtlas() {
 }
 
 function openSite(id, { template, defense } = {}) {
+  cancelTouches();
   if (siege.active) siege.leave();
   pointer = pointerClient = null;
   cancelRemoval();
@@ -654,11 +695,30 @@ function cancelDraft() {
   setMode("survey");
 }
 
-function toggleOverhead() {
+function toggleWallLevel() {
+  matchWallLevel = !matchWallLevel;
+  updateControls();
+  redraw();
+}
+
+function setCameraTool(tool) {
+  cancelTouches();
   cancelRemoval();
-  if (orbitDrag) cancelPointerAction({ pointerId: orbitDrag.id });
+  endCameraDrag();
+  cameraTool = tool;
+  pointer = pointerClient = null;
+  siege.unhover();
+  updateControls();
+  redraw();
+}
+
+function toggleOverhead() {
+  cancelTouches();
+  cancelRemoval();
+  endCameraDrag();
   const keep = plan.pieces.find(piece => piece.type === "keep");
   view.toggleOverhead(keep?.position);
+  if (view.topDown && (cameraTool === "orbit" || cameraTool === "elevation")) setCameraTool("interact");
   updateControls();
   redraw();
 }
@@ -671,6 +731,10 @@ function keyDown(event) {
     return;
   }
   controlTap = false;
+  if (key === "escape" && cameraTool !== "interact") {
+    setCameraTool("interact");
+    return;
+  }
   if (siege?.active) {
     if (key === "escape") siege.leave();
     if (!event.ctrlKey && !event.metaKey && !event.altKey && cameraKeys.has(key) && event.target.tagName !== "INPUT") {
@@ -688,9 +752,7 @@ function keyDown(event) {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (key === "f" && !event.repeat && PIECES[mode]?.kind === "wall") {
     event.preventDefault();
-    matchWallLevel = !matchWallLevel;
-    updateControls();
-    redraw();
+    toggleWallLevel();
   }
   if (key === "r" && !event.shiftKey) {
     event.preventDefault();
@@ -712,12 +774,31 @@ function keyUp(event) {
 }
 
 function beginPointerAction(event) {
-  if (event.button === 1) event.preventDefault();
-  if (removalStroke || orbitDrag) return;
-  if (event.button === 1 && !view.navigationLocked) {
+  if (event.pointerType === "touch") {
+    const beganGesture = touch.start(event);
     canvas.setPointerCapture(event.pointerId);
-    orbitDrag = { id: event.pointerId, x: event.clientX, y: event.clientY };
-    canvas.classList.add("orbiting");
+    if (beganGesture) {
+      siege.finishStroke({ pointerId: touch.firstId }, true);
+      cancelRemoval();
+      endCameraDrag();
+      view.keys.clear();
+      pointer = pointerClient = null;
+      siege.unhover();
+      redraw();
+    }
+    if (touch.gesturing) return;
+  }
+  if (event.button === 1) event.preventDefault();
+  if (removalStroke || cameraDrag || (event.button !== 0 && event.button !== 1)) return;
+  const tool = event.button === 1 ? "orbit" : cameraTool;
+  if (tool !== "interact") {
+    event.preventDefault();
+    if (view.transitioning || (tool !== "pan" && view.navigationLocked)) return;
+    canvas.setPointerCapture(event.pointerId);
+    cameraDrag = { tool, id: event.pointerId, x: event.clientX, y: event.clientY };
+    canvas.classList.add("camera-dragging");
+    view.keys.clear();
+    siege.unhover();
     return;
   }
   if (siege?.active && siege.startStroke(event)) {
@@ -735,12 +816,24 @@ function beginPointerAction(event) {
 }
 
 function updatePointerAction(event) {
-  if (orbitDrag?.id === event.pointerId) {
-    const dx = event.clientX - orbitDrag.x;
-    const dy = event.clientY - orbitDrag.y;
-    orbitDrag.x = event.clientX;
-    orbitDrag.y = event.clientY;
-    view.orbit(dx, dy);
+  if (event.pointerType === "touch") {
+    if (!touch.has(event.pointerId)) return;
+    const gesture = touch.move(event);
+    if (touch.gesturing) {
+      if (gesture) view.gesture(gesture);
+      return;
+    }
+  }
+  const previous = pointerClient;
+  pointerClient = { x: event.clientX, y: event.clientY };
+  if (cameraDrag?.id === event.pointerId) {
+    const dx = event.clientX - cameraDrag.x;
+    const dy = event.clientY - cameraDrag.y;
+    cameraDrag.x = event.clientX;
+    cameraDrag.y = event.clientY;
+    if (cameraDrag.tool === "pan") view.pan(dx, dy);
+    else if (cameraDrag.tool === "elevation") view.scroll(dy, true);
+    else view.orbit(dx, dy);
     return;
   }
   if (siege?.active && siege.traceStroke(event)) return;
@@ -748,7 +841,11 @@ function updatePointerAction(event) {
     traceRemoval(event);
     return;
   }
-  pointerClient = { x: event.clientX, y: event.clientY };
+  if (previous && event.shiftKey && !event.buttons && event.pointerType === "mouse" && !view.navigationLocked) {
+    view.orbit(event.clientX - previous.x, event.clientY - previous.y);
+    return;
+  }
+  if (cameraTool !== "interact") return;
   if (siege?.active) siege.hover(event.clientX, event.clientY);
   else {
     pointer = pickForTool(event.clientX, event.clientY).position;
@@ -757,16 +854,30 @@ function updatePointerAction(event) {
 }
 
 function finishPointerAction(event) {
-  if (orbitDrag?.id === event.pointerId) {
-    cancelPointerAction(event);
+  let tap = false;
+  if (event.pointerType === "touch") {
+    const wasGesture = touch.gesturing;
+    tap = touch.end(event);
+    if (wasGesture) return;
+  }
+  if (cameraDrag?.id === event.pointerId) {
+    endCameraDrag();
     updatePointerAction(event);
     return;
   }
   if (siege?.active && siege.finishStroke(event)) {
-    if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+    releasePointer(event.pointerId);
     return;
   }
-  if (removalStroke?.id !== event.pointerId) return;
+  if (removalStroke?.id !== event.pointerId) {
+    if (tap && insideMapCanvas(event)) placeAtPointer(event);
+    return;
+  }
+  if (!insideMapCanvas(event)) {
+    cancelRemoval();
+    redraw();
+    return;
+  }
   traceRemoval(event);
   const marked = removalStroke.ids;
   cancelRemoval();
@@ -778,18 +889,39 @@ function finishPointerAction(event) {
 }
 
 function cancelPointerAction(event) {
+  if (event.pointerType === "touch") touch.end(event);
   if (siege?.active && siege.finishStroke(event, true)) {
-    if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+    releasePointer(event.pointerId);
   }
-  if (orbitDrag?.id === event.pointerId) {
-    orbitDrag = null;
-    canvas.classList.remove("orbiting");
-    if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
-  }
+  if (cameraDrag?.id === event.pointerId) endCameraDrag();
   if (removalStroke?.id === event.pointerId) {
     cancelRemoval();
     redraw();
   }
+}
+
+function cancelTouches() {
+  for (const pointerId of touch.clear()) {
+    cancelPointerAction({ pointerId });
+    releasePointer(pointerId);
+  }
+}
+
+function releasePointer(id) {
+  if (!touch.has(id) && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+}
+
+function insideMapCanvas({ clientX, clientY }) {
+  const { left, right, top, bottom } = canvas.getBoundingClientRect();
+  return clientX >= left && clientX < right && clientY >= top && clientY < bottom;
+}
+
+function endCameraDrag() {
+  if (!cameraDrag) return;
+  const { id } = cameraDrag;
+  cameraDrag = null;
+  canvas.classList.remove("camera-dragging");
+  releasePointer(id);
 }
 
 function traceRemoval(event) {
@@ -838,7 +970,7 @@ function cancelRemoval() {
   if (!removalStroke) return;
   const { id } = removalStroke;
   removalStroke = null;
-  if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+  releasePointer(id);
   drawTrail([]);
 }
 
@@ -868,11 +1000,13 @@ function pickForTool(x, y) {
 }
 
 function placeAtPointer(event) {
+  if (cameraTool !== "interact" || cameraDrag || event.button !== 0) return;
   if (siege?.active) {
-    if (!orbitDrag) siege.click(event);
+    siege.click(event);
+    if (event.pointerType === "touch") siege.hover(event.clientX, event.clientY);
     return;
   }
-  if (event.button !== 0 || mode === "remove" || orbitDrag || readOnlySite() || inAtlas) return;
+  if (mode === "remove" || readOnlySite() || inAtlas) return;
   pointerClient = { x: event.clientX, y: event.clientY };
   const pick = pickForTool(pointerClient.x, pointerClient.y);
   pointer = pick.position;

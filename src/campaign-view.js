@@ -121,6 +121,9 @@ export function createCampaignView(campaign, { openSite, openDesigner, save, san
   const allocation = get("castle-allocation");
   const companyInput = get("castle-company-count");
   const monthsInput = get("castle-stock-months");
+  const steppers = [...allocation.querySelectorAll("[data-step-input]")].map(button => ({
+    button, input: get(button.dataset.stepInput), step: Number(button.dataset.step)
+  }));
   let popupOpen = false;
   const format = value => (Math.floor(value * 10) / 10).toLocaleString("en-US", { maximumFractionDigits: 1 });
   let selected = "henrewst";
@@ -300,6 +303,9 @@ export function createCampaignView(campaign, { openSite, openDesigner, save, san
     const full = supply + orderCost > cost * MAX_SUPPLY_MONTHS;
     const treasury = campaign.pools.crown;
     companyInput.disabled = monthsInput.disabled = locked;
+    for (const { button, input, step } of steppers) {
+      button.disabled = locked || (step < 0 ? input.valueAsNumber <= Number(input.min) : input.valueAsNumber >= Number(input.max));
+    }
     const assign = get("apply-companies");
     assign.disabled = locked || !validCount || !change || recruits > treasury.manpower;
     assign.textContent = validCount && change ? (change > 0 ? "Assign" : "Release") + " · " + Math.abs(recruits) + " men" : "Assign";
@@ -331,6 +337,12 @@ export function createCampaignView(campaign, { openSite, openDesigner, save, san
 
   companyInput.addEventListener("input", render);
   monthsInput.addEventListener("input", render);
+  for (const { button, input, step } of steppers) {
+    button.addEventListener("click", () => {
+      input.stepUp(step);
+      render();
+    });
+  }
   get("apply-companies").addEventListener("click", () => {
     if (setCompanies(campaign, selected, companyInput.valueAsNumber, Date.now())) save();
     render();

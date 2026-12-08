@@ -79,18 +79,30 @@ export function createCamera(heightAt) {
     const sidestep = Number(keys.has("d")) - Number(keys.has("a"));
     if (!seconds || (!advance && !sidestep)) return false;
     const target = topDown ? overheadPose : pose;
-    const heading = topDown ? 0 : pose.yaw;
     const step = Math.max(78, target.distance * .53) * seconds / Math.hypot(advance, sidestep);
-    const cos = Math.cos(heading);
-    const sin = Math.sin(heading);
-    target.x = clamp(target.x + (sidestep * cos - advance * sin) * step, 0, SITE.width);
-    target.z = clamp(target.z + (-sidestep * sin - advance * cos) * step, 0, SITE.height);
+    move(sidestep * step, -advance * step);
     return true;
   }
 
-  function orbit(dx, dy) {
+  function move(right, back) {
+    const target = topDown ? overheadPose : pose;
+    const heading = topDown ? 0 : pose.yaw;
+    const cos = Math.cos(heading);
+    const sin = Math.sin(heading);
+    target.x = clamp(target.x + right * cos + back * sin, 0, SITE.width);
+    target.z = clamp(target.z - right * sin + back * cos, 0, SITE.height);
+  }
+
+  function pan(dx, dy, viewportHeight) {
+    if (transitioning() || !viewportHeight) return;
+    const target = topDown ? overheadPose : pose;
+    const unitsPerPixel = 2 * Math.tan(degToRad(perspective.fov / 2)) * target.distance / viewportHeight;
+    move(-dx * unitsPerPixel, -dy * unitsPerPixel);
+  }
+
+  function orbit(dx, dy, turn = 0) {
     if (navigationLocked()) return;
-    pose.yaw -= dx * .007;
+    pose.yaw -= dx * .007 + turn;
     pose.pitch = clamp(pose.pitch + dy * .006, .24, 1.46);
   }
 
@@ -98,11 +110,14 @@ export function createCamera(heightAt) {
     if (transitioning()) return;
     if (lift) {
       if (!topDown) pose.lift = clamp(pose.lift - delta * .28, -34, 175);
-    } else {
-      const target = topDown ? overheadPose : pose;
-      target.distance = clamp(target.distance * Math.exp(delta * .00145), 100, 1180);
-      if (topDown) frameOverhead();
-    }
+    } else zoom(Math.exp(delta * .00145));
+  }
+
+  function zoom(scale) {
+    if (transitioning()) return;
+    const target = topDown ? overheadPose : pose;
+    target.distance = clamp(target.distance * scale, 100, 1180);
+    if (topDown) frameOverhead();
   }
 
   function focus(point, distance) {
@@ -126,6 +141,6 @@ export function createCamera(heightAt) {
     get topDown() { return topDown; },
     get transitioning() { return transitioning(); },
     get navigationLocked() { return navigationLocked(); },
-    sync, resize, toggleOverhead, advance, translate, orbit, wheel, focus, reset
+    sync, resize, toggleOverhead, advance, translate, pan, orbit, wheel, zoom, focus, reset
   };
 }
